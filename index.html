@@ -159,7 +159,8 @@ function pmTranslateNode(root){const ar=document.documentElement.lang==='ar';con
 const pmArObserver=new MutationObserver(ms=>{ms.forEach(m=>{if(m.type==='characterData')pmTranslateNode(m.target.parentNode);if(m.type==='attributes')pmTranslateNode(m.target);m.addedNodes.forEach(n=>{if(n.nodeType===1)pmTranslateNode(n);else if(n.nodeType===3&&n.parentNode)pmTranslateNode(n.parentNode)});});});
 pmArObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});document.addEventListener('click',()=>pmTranslateNode(document.body));pmTranslateNode(document.body);
 
-</script></body></html>
-
+</script><script>
 // Enter-to-advance in Supplier and Material dialogs, saving on the final field.
 (function(){function wire(ids,saveId){ids.forEach((id,i)=>{const el=$(id);if(!el)return;el.addEventListener('keydown',e=>{if(e.key!=='Enter'||el.tagName==='TEXTAREA')return;e.preventDefault();const next=ids.slice(i+1).map(x=>$(x)).find(x=>x&&!x.disabled);if(next)next.focus();else $(saveId)?.click()})})}wire(['sName','sCountry','sContact','sEmail','sNotes'],'saveSupplier');wire(['mCode','mName','mMainGroup','mSubGroup','mSupplier','mSupplierCode','mDescription','mSize','mUnit','mPrice','mCurrency','mNotes'],'saveMaterial');})();
+</script>
+</body></html>
