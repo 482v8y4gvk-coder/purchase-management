@@ -109,7 +109,7 @@ function printOrder(o){
     const usableW=pageW-2*margin,usableH=pageH-2*margin;const scaledH=canvas.height*usableW/canvas.width;const pagePixels=usableH*canvas.width/usableW;
     let offset=0;while(offset<canvas.height){const sliceH=Math.min(pagePixels,canvas.height-offset);const part=document.createElement('canvas');part.width=canvas.width;part.height=Math.ceil(sliceH);part.getContext('2d').drawImage(canvas,0,offset,canvas.width,sliceH,0,0,canvas.width,sliceH);const img=part.toDataURL('image/png');if(offset>0)doc.addPage();const h=part.height*usableW/part.width;doc.addImage(img,'PNG',margin,margin,usableW,Math.min(h,usableH));offset+=sliceH;}
     const blob=doc.output('blob');const file=new File([blob],String(o.orderNo||'PurchaseOrder')+'.pdf',{type:'application/pdf'});
-    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:String(o.orderNo||'Purchase Order')});}
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});}
     else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
    }catch(e){alert((lang==='ar'?'تعذر إنشاء PDF: ':'Could not create PDF: ')+(e.message||e));}
    finally{printBtn.disabled=false;printBtn.textContent=lang==='ar'?'مشاركة PDF':'Share PDF';}
