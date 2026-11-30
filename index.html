@@ -97,24 +97,20 @@ function printOrder(o){
    try{
     const loadScript=(src)=>new Promise((resolve,reject)=>{if(document.querySelector('script[data-pdf-lib="'+src+'"]')){resolve();return;}const s=document.createElement('script');s.src=src;s.async=true;s.dataset.pdfLib=src;s.onload=resolve;s.onerror=()=>reject(new Error('Could not load PDF library'));document.head.appendChild(s)});
     if(!window.jspdf?.jsPDF)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-    if(!window.jspdf?.jsPDF)throw new Error('PDF engine unavailable');
-    if(!window.jspdf.jsPDF.API.autoTable)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
-    const PDF=window.jspdf.jsPDF;const doc=new PDF({orientation:'landscape',unit:'mm',format:'a4'});
-    const margin=12;let y=margin;
-    doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(String(company.name||'Purchase Order'),margin,y);y+=8;
-    doc.setFont('helvetica','normal');doc.setFontSize(10);
-    const companyLine=[company.address,company.phone,company.email].filter(Boolean).join(' | ');if(companyLine){doc.text(companyLine,margin,y);y+=6;}
-    doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(String(o.orderNo||''),margin,y);y+=7;
-    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Date: '+String(o.date||'')+'    Supplier: '+String(o.supplierName||''),margin,y);y+=6;
-    if(o.voided){doc.setTextColor(160,0,0);doc.text('VOID — NOT VALID FOR ORDERING',margin,y);doc.setTextColor(0,0,0);y+=6;}
-    if(Number(o.editCount||0)>0){doc.setTextColor(150,100,0);doc.text('MODIFIED — Revision '+Number(o.editCount||0),margin,y);doc.setTextColor(0,0,0);y+=6;}
-    const body=(o.items||[]).map(i=>{const m=materialList.find(x=>x.id===i.materialId)||{};return [String(i.code??m.code??''),String(i.name??m.name??''),String(i.mainGroup??m.mainGroup??''),String(i.subGroup??m.subGroup??''),String(i.size??m.size??''),String(i.price??''),String(i.qty??''),String(i.currency||m.currency||''),(Number(i.qty||0)*Number(i.price||0)).toFixed(2),String(i.notes??'')];});
-    doc.autoTable({startY:y,head:[['Code','Name','Group','Subgroup','Size','Price','Qty','Currency','Total','Notes']],body,margin:{left:margin,right:margin},styles:{font:'helvetica',fontSize:7,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[50,90,140]},columnStyles:{0:{cellWidth:22},1:{cellWidth:35},2:{cellWidth:25},3:{cellWidth:25},4:{cellWidth:20},5:{cellWidth:17},6:{cellWidth:15},7:{cellWidth:20},8:{cellWidth:20},9:{cellWidth:'auto'}}});
-    let ty=doc.lastAutoTable.finalY+8;const totalText=o.totals?Object.entries(o.totals).map(([c,v])=>Number(v).toFixed(2)+' '+c).join(' / '):String(o.total||'')+' '+String(o.currency||'');doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('Total: '+totalText,margin,ty);
-    if(o.notes){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('Notes: '+String(o.notes),margin,ty+7,{maxWidth:doc.internal.pageSize.getWidth()-2*margin});}
+    if(!window.html2canvas)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    if(!window.jspdf?.jsPDF||!window.html2canvas)throw new Error('PDF/image engine unavailable');
+    // Capture the visible, browser-rendered order preview so Arabic shaping and RTL are rendered by Safari itself.
+    const capture=document.createElement('div');capture.dir=lang==='ar'?'rtl':'ltr';capture.style.cssText='position:fixed;left:0;top:0;z-index:100000;width:1100px;background:#fff;color:#111;padding:28px;box-sizing:border-box;font-family:Arial,sans-serif;direction:'+(lang==='ar'?'rtl':'ltr')+';text-align:'+(lang==='ar'?'right':'left')+';';
+    capture.innerHTML=orderHtml.replace(/^[\s\S]*?<body[^>]*>/i,'').replace(/<\/body>[\s\S]*$/i,'');
+    capture.querySelectorAll('table').forEach(t=>{t.style.width='100%';t.style.borderCollapse='collapse'});capture.querySelectorAll('td,th').forEach(c=>{c.style.border='1px solid #aaa';c.style.padding='7px'});
+    document.body.appendChild(capture);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const canvas=await window.html2canvas(capture,{scale:2,backgroundColor:'#ffffff',useCORS:true,logging:false});capture.remove();
+    const PDF=window.jspdf.jsPDF;const doc=new PDF({orientation:'landscape',unit:'mm',format:'a4'});const pageW=doc.internal.pageSize.getWidth(),pageH=doc.internal.pageSize.getHeight(),margin=10;
+    const usableW=pageW-2*margin,usableH=pageH-2*margin;const scaledH=canvas.height*usableW/canvas.width;const pagePixels=usableH*canvas.width/usableW;
+    let offset=0;while(offset<canvas.height){const sliceH=Math.min(pagePixels,canvas.height-offset);const part=document.createElement('canvas');part.width=canvas.width;part.height=Math.ceil(sliceH);part.getContext('2d').drawImage(canvas,0,offset,canvas.width,sliceH,0,0,canvas.width,sliceH);const img=part.toDataURL('image/png');if(offset>0)doc.addPage();const h=part.height*usableW/part.width;doc.addImage(img,'PNG',margin,margin,usableW,Math.min(h,usableH));offset+=sliceH;}
     const blob=doc.output('blob');const file=new File([blob],String(o.orderNo||'PurchaseOrder')+'.pdf',{type:'application/pdf'});
     if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:String(o.orderNo||'Purchase Order')});}
-    else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);alert(lang==='ar'?'تم إنشاء PDF.':'PDF created.');}
+    else{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
    }catch(e){alert((lang==='ar'?'تعذر إنشاء PDF: ':'Could not create PDF: ')+(e.message||e));}
    finally{printBtn.disabled=false;printBtn.textContent=lang==='ar'?'مشاركة PDF':'Share PDF';}
   };
